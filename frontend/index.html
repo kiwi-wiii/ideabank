@@ -9,21 +9,57 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
 </head>
-<body>
-  <!-- <script src="index.js"></script> -->
+
+<body class="body_main">
     <header class="header_main">
-          <div>
+          <div class="header_golova">
               <nav class="header_nav">
-                  <p class="name">Банк идей</p>
+                  <div class="person">
+                    <p class="person_image"></p>
+                    <p class="person_nickname">nickname</p>
+                  </div>
+                  <p class="name">БАНК ИДЕЙ</p>
               </nav>
           </div>
     </header>
-    <main>
-        <section class="inicitivi">
-          <div class="conteiner">
-            <a href="iniciativi.html", class="iniciativi_perehod">Инициативы</a>
-          </div>
+    <main class="main_main">
+      <div class="main_telo">
+      <div class="inisiativi_main">
+        <section class="filter">
+          <p class="filter_p">Фильтрация</p>
+          <ul class="spiska">
+            <li class="predlozhenie_spiska" data-status="proposal">● Предложение</li>
+            <li class="propysk"></li>
+            <li class="obsyzhgenie_spiska" data-status="discussion">● Обсуждение</li>
+          </ul>
         </section>
+        <section class="vse_iniciativi">
+          <form class="poisk">
+            <svg class="search_icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+            </svg>
+              <input class="search" type="search" name="q" placeholder="Поиск по названию" autocomplete="off">
+          </form>
+           <section class="initiatives_vse" id="initiatives_vse">
+           </section>
+        </section>
+      </div>
+      <div class="predlozhenie">
+        <a href="" class="pledlozhie_a">Предложить инициативу</a>
+      </div>
+      </div>
     </main>
+  <template id="initiative-template">
+  <a class="initiative" href-"#">
+    <div class="initiative_head">
+      <h3 class="initiative_title"></h3>
+      <span class="status"></span>
+    </div>
+    <p class="initiative_text"></p>
+  </a>
+</template>
+<script src="js\app.js"></script>
+<script src="js\api.js"></script>
 </body>
 </html>
