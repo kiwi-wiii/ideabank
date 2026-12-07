@@ -1,204 +1,55 @@
--- Объединённый SQL-скрипт для SQLite.
--- Исходные запросы сохранены без изменений.
--- ВНИМАНИЕ: раздел «Пользователи» удаляет существующую таблицу пользователей.
--- При повторном запуске примеры в остальных таблицах добавляются заново.
-
-
--- ==================================================
--- Инициативы
--- ==================================================
-CREATE TABLE IF NOT EXISTS "Инициативы" (
-    "Номер инициативы" INTEGER PRIMARY KEY AUTOINCREMENT,
-    "Кто предложил инициативу" TEXT NOT NULL,
-    "Инициатива" TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    CHECK (length(user_id) = 11 AND user_id NOT GLOB '*[^0-9]*'),
+    CHECK (age BETWEEN 0 AND 150)
 );
 
--- 2. Добавление инициативы
--- Номер инициативы присваивается автоматически.
-INSERT INTO "Инициативы" (
-    "Кто предложил инициативу",
-    "Инициатива"
-)
-VALUES (
-    'Иванов Иван Иванович',
-    'Организовать раздельный сбор отходов.'
+CREATE TABLE IF NOT EXISTS initiatives (
+    initiative_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    initiative_text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'New'
 );
 
--- 3. Просмотр всех инициатив
-SELECT
-    "Номер инициативы",
-    "Кто предложил инициативу",
-    "Инициатива"
-FROM "Инициативы"
-ORDER BY "Номер инициативы";
-
-
--- ==================================================
--- Пользователи
--- ==================================================
--- Удаление таблицы при необходимости повторного создания
-DROP TABLE IF EXISTS "Пользователи";
-
--- Создание таблицы пользователей
-CREATE TABLE "Пользователи" (
-    "Имя пользователя" TEXT NOT NULL,
-
-    -- ID хранится как текст, чтобы сохранить ровно 11 цифр
-    "ID пользователя" TEXT NOT NULL UNIQUE,
-
-    "Возраст" INTEGER NOT NULL,
-
-    -- ID должен состоять ровно из 11 цифр
-    CHECK (
-        length("ID пользователя") = 11
-        AND "ID пользователя" NOT GLOB '*[^0-9]*'
-    ),
-
-    -- Допустимый возраст
-    CHECK ("Возраст" BETWEEN 0 AND 150)
+CREATE TABLE IF NOT EXISTS comments (
+    comment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    username TEXT NOT NULL,
+    comment_text TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (initiative_id) REFERENCES initiatives (initiative_id)
 );
 
--- Добавление пользователей.
--- ID генерируется случайно и состоит из 11 цифр.
--- UNIQUE не позволяет повторять уже существующий ID.
-INSERT INTO "Пользователи" (
-    "Имя пользователя",
-    "ID пользователя",
-    "Возраст"
-)
-SELECT
-    'Иван Иванов',
-    printf('%011d', abs(random()) % 100000000000),
-    25
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM "Пользователи"
-    WHERE "ID пользователя" =
-          printf('%011d', abs(random()) % 100000000000)
-);
+INSERT INTO users (user_id, username, age) VALUES
+('10293847561', 'Alice Walker', 29),
+('29384756102', 'Brian Miller', 34),
+('38475610293', 'Clara Evans', 22),
+('47561029384', 'David Ross', 41),
+('56102938475', 'Emma Davis', 27);
 
-INSERT INTO "Пользователи" (
-    "Имя пользователя",
-    "ID пользователя",
-    "Возраст"
-)
-SELECT
-    'Анна Петрова',
-    printf('%011d', abs(random()) % 100000000000),
-    30
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM "Пользователи"
-    WHERE "ID пользователя" =
-          printf('%011d', abs(random()) % 100000000000)
-);
+INSERT INTO initiatives (initiative_id, user_id, author_name, title, initiative_text, status) VALUES
+(1, '10293847561', 'Alice Walker', 'Separate Waste Collection', 'Implement multi-stream sorting bins across the city', 'Approved'),
+(2, '29384756102', 'Brian Miller', 'Public Bike Sharing', 'Launch an urban network of rental bicycles and docks', 'Under Review'),
+(3, '38475610293', 'Clara Evans', 'Solar Powered Streetlights', 'Replace traditional lamps with solar-powered LED fixtures', 'In Progress'),
+(4, '47561029384', 'David Ross', 'Community Garden Network', 'Convert vacant public land into urban gardens', 'New'),
+(5, '56102938475', 'Emma Davis', 'Digital Public Library', 'Provide free digital access to educational literature', 'Approved'),
+(6, '10293847561', 'Alice Walker', 'Pedestrian Downtown Zone', 'Restrict car traffic in the central district on weekends', 'Under Review'),
+(7, '29384756102', 'Brian Miller', 'Clean River Campaign', 'Organize volunteer riverbank cleanups with municipal support', 'In Progress'),
+(8, '38475610293', 'Clara Evans', 'Electric Bus Transition', 'Replace diesel transit buses with electric models', 'New'),
+(9, '47561029384', 'David Ross', 'Youth Sports Hubs', 'Renovate neighborhood courts with open community access', 'Approved'),
+(10, '56102938475', 'Emma Davis', 'Free Public Wi-Fi', 'Install public Wi-Fi hotspots in city parks and squares', 'Under Review');
 
--- Просмотр всех пользователей
-SELECT
-    "Имя пользователя",
-    "ID пользователя",
-    "Возраст"
-FROM "Пользователи"
-ORDER BY "Имя пользователя";
+INSERT INTO comments (initiative_id, username, comment_text) VALUES
+(1, 'Brian Miller', 'Great idea, especially for high-density residential areas.'),
+(1, 'Clara Evans', 'We will need clear informational posters on each bin.'),
+(2, 'David Ross', 'Please ensure docks are located near metro stations.'),
+(3, 'Emma Davis', 'Solar fixtures will significantly lower municipal electricity costs.'),
+(6, 'Brian Miller', 'Weekend pedestrian zones will boost local small businesses.');
 
-
--- ==================================================
--- Комментарии
--- ==================================================
--- 1. Создание таблицы
-CREATE TABLE IF NOT EXISTS "Комментарии" (
-    "Имя пользователя" TEXT NOT NULL,
-    "Комментарий" TEXT NOT NULL,
-    "Время" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. Добавление комментария
--- Время указывать не нужно: оно заполнится автоматически.
-INSERT INTO "Комментарии" (
-    "Имя пользователя",
-    "Комментарий"
-)
-VALUES (
-    'Иван Иванов',
-    'Поддерживаю эту инициативу!'
-);
-
--- 3. Просмотр комментариев: сначала новые
-SELECT
-    "Имя пользователя",
-    "Комментарий",
-    "Время"
-FROM "Комментарии"
-ORDER BY "Время" DESC;
-
-
--- ==================================================
--- Предложения
--- ==================================================
--- 1. Создание таблицы
-CREATE TABLE IF NOT EXISTS "Предложения" (
-    "Инициатива" TEXT NOT NULL,
-    "Предложение" TEXT NOT NULL,
-    "Кто предложил" TEXT NOT NULL,
-    "Время" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. Добавление предложения
--- Время заполняется автоматически.
-INSERT INTO "Предложения" (
-    "Инициатива",
-    "Предложение",
-    "Кто предложил"
-)
-VALUES (
-    'Организовать раздельный сбор отходов',
-    'Установить отдельные контейнеры для бумаги и пластика',
-    'Иван Иванов'
-);
-
--- 3. Просмотр предложений: сначала новые
-SELECT
-    "Инициатива",
-    "Предложение",
-    "Кто предложил",
-    "Время"
-FROM "Предложения"
-ORDER BY "Время" DESC;
-
-
--- ==================================================
--- Обсуждения
--- ==================================================
--- 1. Создание таблицы
-CREATE TABLE IF NOT EXISTS "Обсуждения" (
-    "Инициатива" TEXT NOT NULL,
-    "Предложение" TEXT NOT NULL,
-    "Комментарии" TEXT NOT NULL,
-    "Кто предложил" TEXT NOT NULL,
-    "Время" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. Добавление записи в обсуждение
--- Время заполняется автоматически.
-INSERT INTO "Обсуждения" (
-    "Инициатива",
-    "Предложение",
-    "Комментарии",
-    "Кто предложил"
-)
-VALUES (
-    'Организовать раздельный сбор отходов',
-    'Установить отдельные контейнеры для бумаги и пластика',
-    'Предлагаю разместить контейнеры рядом со входом',
-    'Иван Иванов'
-);
-
--- 3. Просмотр обсуждений: сначала новые
-SELECT
-    "Инициатива",
-    "Предложение",
-    "Комментарии",
-    "Кто предложил",
-    "Время"
-FROM "Обсуждения"
-ORDER BY "Время" DESC;
+SELECT * FROM users;
+SELECT * FROM initiatives;
+SELECT * FROM comments;
