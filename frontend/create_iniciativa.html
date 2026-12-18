@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>Предложить инициативу</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+</head>
+<body class="create_body">
+    <main class="create_main">
+        <form class="create_form" id="create_form">
+            <section class="create_card">
+                <div class="create_card_top">
+                    <div class="create_person">
+                        <span class="create_person_image" aria-hidden="true"></span>
+                        <span class="create_person_nickname" id="create_author">nickname</span>
+                    </div>
+
+                    <div class="create_filter_wrap">
+                        <button
+                            type="button"
+                            class="create_filter_btn"
+                            id="create_filter_btn"
+                            aria-expanded="false"
+                            aria-controls="create_filter_menu"
+                        >
+                            Выбор фильтра
+                        </button>
+
+                        <div class="create_filter_menu" id="create_filter_menu" hidden>
+                            <button
+                                type="button"
+                                class="create_filter_option"
+                                data-status="proposal"
+                            >
+                                • Предложение
+                            </button>
+                            <button
+                                type="button"
+                                class="create_filter_option"
+                                data-status="discussion"
+                            >
+                                • Обсуждение
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <input type="hidden" id="create_status" name="status" value="proposal">
+
+                <div class="create_fields">
+                    <input
+                        type="text"
+                        class="create_title_input"
+                        id="create_title"
+                        name="title"
+                        placeholder="Введите название инициативы"
+                        required
+                    >
+
+                    <textarea
+                        class="create_description_textarea"
+                        id="create_description"
+                        name="description"
+                        placeholder="Введите текст инициативы"
+                        required
+                    ></textarea>
+                </div>
+            </section>
+
+            <section class="create_actions">
+                <button type="submit" class="create_btn create_btn--submit" id="create_submit">
+                    Отправить
+                </button>
+                <button type="button" class="create_btn create_btn--edit" id="create_edit">
+                    Изменить
+                </button>
+                <button type="button" class="create_btn create_btn--delete" id="create_delete">
+                    Удалить
+                </button>
+            </section>
+        </form>
+    </main>
+
+    <script src="js/app.js"></script>
+    <script src="js/create.js"></script>
+</body>
+</html>

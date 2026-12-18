@@ -17,7 +17,7 @@
                 <nav class="nav_activ_iniciativi">
                     <div class="person">
                     <p class="person_image"></p>
-                    <p class="person_nickname">nickname</p>
+                    <p class="person_nickname" id="author"></p>
                   </div>
                     <p class="p_activ_iniciatici" id="init_status"></p>
                 </nav>
@@ -34,11 +34,45 @@
         <section class="main_section_iniciativi_2">
             <div class="main_div_iniciativi_2">
                 <a href="index.html" class="main_a_iniciativi_1">Показать все инициативы</a>
-                <a href="" class="main_a_iniciativi_2">Открыть коментарии</a>
+                <button type="button" class="main_a_iniciativi_2" id="comments_open">Открыть комментарии</button>
+            </div>
         </section>
-            </div>  
     </main>
+<div class="comments_overlay" id="comments_overlay" hidden>
+        <div class="comments_window" role="dialog" aria-modal="true" aria-label="Комментарии">
+            <button type="button" class="comments_close" id="comments_close" aria-label="Закрыть">×</button>
+
+            <div class="comments_list" id="comments_list"></div>
+
+            <form class="comments_form" id="comments_form">
+                <input class="comments_input" id="comments_input" type="text"
+                       placeholder="Введите текст комментария" autocomplete="off">
+                <button type="submit" class="comments_send" aria-label="Отправить">
+                    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor"
+                         stroke-width="1.5" stroke-linejoin="round">
+                        <path d="M21 3 3 10.5l7 3 3 7L21 3Z"></path>
+                        <path d="M10 13.5 21 3"></path>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <template id="comment-template">
+        <article class="comment">
+            <div class="comment_head">
+                <div class="comment_avatar"></div>
+                <span class="comment_author"></span>
+            </div>
+            <p class="comment_text"></p>
+            <div class="comment_actions" hidden>
+                <button type="button" class="comment_btn" data-action="edit">Изменить</button>
+                <button type="button" class="comment_btn" data-action="delete">Удалить</button>
+            </div>
+        </article>
+    </template>
 <script src="js/app.js"></script>
 <script src="js/iniciativa.js"></script>
+<script src="js/comments.js"></script>
 </body>
 </html>

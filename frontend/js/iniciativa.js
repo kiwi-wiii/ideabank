@@ -26,3 +26,4 @@ if (!item) {
   statusEl.textContent = '● ' + st.label;
   statusEl.classList.add(st.cls);
 }
+document.getElementById('author').textContent = item.author

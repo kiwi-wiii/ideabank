@@ -16,7 +16,7 @@
               <nav class="header_nav">
                   <div class="person">
                     <p class="person_image"></p>
-                    <p class="person_nickname">nickname</p>
+                     <button type="button" class="person_nickname">nickname</button>
                   </div>
                   <p class="name">БАНК ИДЕЙ</p>
               </nav>
@@ -25,32 +25,90 @@
     <main class="main_main">
       <div class="main_telo">
       <div class="inisiativi_main">
-        <section class="filter">
-          <p class="filter_p">Фильтрация</p>
-          <ul class="spiska">
-            <li class="predlozhenie_spiska" data-status="proposal">● Предложение</li>
-            <li class="propysk"></li>
-            <li class="obsyzhgenie_spiska" data-status="discussion">● Обсуждение</li>
-          </ul>
-        </section>
         <section class="vse_iniciativi">
+          <div class="filtri_poisk">
           <form class="poisk">
-            <svg class="search_icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round">
-              <circle cx="11" cy="11" r="7"></circle>
-              <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
-            </svg>
               <input class="search" type="search" name="q" placeholder="Поиск по названию" autocomplete="off">
           </form>
+          <div class="filtri_wrap">
+    <button type="button" class="filtri" id="filtri_btn" aria-expanded="false">
+      Фильтры
+    </button>
+    <div class="filtri_menu" id="filtri_menu" hidden>
+      <button type="button" class="filter_tag filter_tag--mine" data-filter="mine">Только свои</button>
+      <button type="button" class="filter_tag filter_tag--proposal" data-status="proposal">● Предложение</button>
+      <button type="button" class="filter_tag filter_tag--discussion" data-status="discussion">● Обсуждение</button>
+    </div>
+          </div>
+          </div>
            <section class="initiatives_vse" id="initiatives_vse">
            </section>
         </section>
       </div>
       <div class="predlozhenie">
-        <a href="" class="pledlozhie_a">Предложить инициативу</a>
+        <a href="create_iniciativa.html" class="pledlozhie_a">Предложить инициативу</a>
       </div>
       </div>
     </main>
-  <template id="initiative-template">
+<div class="modal-overlay" id="profile-modal" hidden>
+  <div class="modal-window">
+    <div class="modal-avatar"></div>
+
+    <div class="modal-content" id="auth-view">
+      <label class="modal-field">
+        <span class="modal-label">Логин:</span>
+        <input type="text" id="auth-login" class="modal-input" placeholder="Ввести">
+      </label>
+
+      <label class="modal-field">
+        <span class="modal-label">Пароль:</span>
+        <input type="password" id="auth-password" class="modal-input" placeholder="Ввести">
+        <button type="button" class="toggle-pass-btn" id="toggle-auth-pass">
+          Показать <span class="pass-circle"></span>
+        </button>
+      </label>
+
+      <p class="auth-error" id="auth-error" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="modal-btn modal-btn--primary" id="login-btn">Войти</button>
+        <button type="button" class="modal-btn" id="register-btn">Зарегистрироваться</button>
+      </div>
+    </div>
+
+    <div class="modal-content" id="profile-view" hidden>
+      <div class="modal-field">
+        <span class="modal-label">Логин:</span>
+        <span class="modal-value" id="profile-login"></span>
+      </div>
+
+      <div class="modal-field">
+        <span class="modal-label">Пароль:</span>
+        <span class="modal-value" id="profile-password"></span>
+        <button type="button" class="toggle-pass-btn" id="toggle-profile-pass">
+          Показать <span class="pass-circle"></span>
+        </button>
+      </div>
+
+      <div class="modal-field">
+        <span class="modal-value">Количество добавленных инициатив: <b id="profile-init-count">0</b></span>
+      </div>
+
+      <div class="modal-field">
+        <span class="modal-value">Количество добавленных комментариев: <b id="profile-comm-count">0</b></span>
+      </div>
+
+      <div class="modal-field">
+        <span class="modal-value">Дата регистрации: <b id="profile-reg-date"></b></span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="modal-btn" id="logout-btn">Выйти из аккаунта</button>
+      </div>
+    </div>
+  </div>
+</div>
+<template id="initiative-template">
   <a class="initiative" href-"#">
     <div class="initiative_head">
       <h3 class="initiative_title"></h3>
