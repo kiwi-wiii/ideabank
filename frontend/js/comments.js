@@ -1,5 +1,3 @@
-const CURRENT_USER = 'Иван Петров';   // позже подставите вошедшего пользователя
-
 const cOverlay = document.getElementById('comments_overlay');
 const cList    = document.getElementById('comments_list');
 const cForm    = document.getElementById('comments_form');
@@ -8,12 +6,17 @@ const cTpl     = document.getElementById('comment-template');
 
 const initiativeId = Number(new URLSearchParams(location.search).get('id'));
 
+let comments = [];
+
+async function loadComments() {
+  comments = await api(`/initiatives/${initiativeId}/comments`);
+  renderComments();
+}
+
 function renderComments() {
   cList.replaceChildren();
 
-  const items = comments.filter(c => c.initiativeId === initiativeId);
-
-  if (items.length === 0) {
+  if (comments.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'comments_empty';
     empty.textContent = 'Комментариев пока нет';
@@ -21,31 +24,26 @@ function renderComments() {
     return;
   }
 
-  for (const c of items) {
+  for (const c of comments) {
     const node = cTpl.content.cloneNode(true);
-    const article = node.querySelector('.comment');
-    article.dataset.id = c.id;
-
+    node.querySelector('.comment').dataset.id = c.id;
     node.querySelector('.comment_author').textContent = c.author;
     node.querySelector('.comment_text').textContent   = c.text;
 
     // кнопки только у своих комментариев
-    if (c.author === CURRENT_USER) {
+    if (CURRENT_USER && c.author === CURRENT_USER) {
       node.querySelector('.comment_actions').hidden = false;
     }
-
     cList.append(node);
   }
-
-  cList.scrollTop = cList.scrollHeight;   // прокрутить к последнему
+  cList.scrollTop = cList.scrollHeight;
 }
 
-// открыть и закрыть
-function setComments(open) {
+async function setComments(open) {
   cOverlay.hidden = !open;
   document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
-    renderComments();
+    await loadComments();
     cInput.focus();
   }
 }
@@ -54,27 +52,34 @@ document.getElementById('comments_open').addEventListener('click', () => setComm
 document.getElementById('comments_close').addEventListener('click', () => setComments(false));
 
 cOverlay.addEventListener('click', e => {
-  if (e.target === cOverlay) setComments(false);   // клик по тёмному фону
+  if (e.target === cOverlay) setComments(false);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') setComments(false);
 });
 
-// отправка нового комментария
-cForm.addEventListener('submit', e => {
+// добавить комментарий
+cForm.addEventListener('submit', async e => {
   e.preventDefault();
   const text = cInput.value.trim();
   if (!text) return;
 
-  const nextId = comments.reduce((max, c) => Math.max(max, c.id), 0) + 1;
-  comments.push({ id: nextId, initiativeId, author: CURRENT_USER, text });
+  if (!CURRENT_USER) {
+    alert('Чтобы оставить комментарий, войдите в аккаунт на главной странице.');
+    return;
+  }
 
-  cInput.value = '';
-  renderComments();
+  try {
+    await api(`/initiatives/${initiativeId}/comments`, { method: 'POST', body: { text } });
+    cInput.value = '';
+    await loadComments();
+  } catch (err) {
+    alert(err.message);
+  }
 });
 
-// изменить и удалить (делегирование: один обработчик на весь список)
-cList.addEventListener('click', e => {
+// изменить, сохранить, удалить
+cList.addEventListener('click', async e => {
   const btn = e.target.closest('.comment_btn');
   if (!btn) return;
 
@@ -84,32 +89,38 @@ cList.addEventListener('click', e => {
 
   const action = btn.dataset.action;
 
-  if (action === 'delete') {
-    comments.splice(comments.indexOf(comment), 1);
-    renderComments();
-    return;
+  try {
+    if (action === 'delete') {
+      await api('/comments/' + comment.id, { method: 'DELETE' });
+      await loadComments();
+      return;
+    }
+
+    if (action === 'edit') {
+      const textEl = article.querySelector('.comment_text');
+      const input  = document.createElement('input');
+      input.className = 'comments_input comment_edit';
+      input.value = comment.text;
+      textEl.replaceWith(input);
+      input.focus();
+
+      btn.dataset.action = 'save';
+      btn.textContent = 'Сохранить';
+
+      input.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') btn.click();
+      });
+      return;
+    }
+
+    if (action === 'save') {
+      const value = article.querySelector('.comment_edit').value.trim();
+      if (value) {
+        await api('/comments/' + comment.id, { method: 'PUT', body: { text: value } });
+      }
+      await loadComments();
+    }
+  } catch (err) {
+    alert(err.message);
   }
-
-  if (action === 'edit') {
-    const textEl = article.querySelector('.comment_text');
-    const input  = document.createElement('input');
-    input.className = 'comments_input comment_edit';
-    input.value = comment.text;
-    textEl.replaceWith(input);
-    input.focus();
-
-    btn.dataset.action = 'save';
-    btn.textContent = 'Сохранить';
-
-    input.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter') btn.click();
-    });
-    return;
-  }
-
-  if (action === 'save') {
-    const value = article.querySelector('.comment_edit').value.trim();
-    if (value) comment.text = value;
-    renderComments();
-}
 });

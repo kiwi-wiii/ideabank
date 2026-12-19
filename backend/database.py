@@ -1,13 +1,16 @@
-DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database.db')
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
 
-def get_db():
-    db = getattr(g, '_database', None)
-    if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
-        db.row_factory = sqlite3.Row
-    return db
+DATABASE = Path(__file__).parent / "ideabank.db"
 
-def close_connection(exception=None):
-    db = getattr(g, '_database', None)
-    if db is not None:
-        db.close()
+@contextmanager
+def db():
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row          # строки как словари
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield conn
+        conn.commit()                       # успех: сохраняем
+    finally:
+        conn.close()

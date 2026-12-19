@@ -15,16 +15,11 @@ const STATUS = {
 
 const activeStatuses = new Set();
 let onlyMine = false;
-let CURRENT_USER = localStorage.getItem('currentUserLogin') || null;
+let initiatives = [];            // сюда приходят данные с сервера
 
-const STORAGE_KEY = 'ideabank_initiatives_v1';
-
-function getInitiativesData() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) return JSON.parse(saved);
-  const seed = typeof initiatives !== 'undefined' ? initiatives : [];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-  return [...seed];
+async function loadInitiatives() {
+  initiatives = await api('/initiatives');
+  applyFilters();
 }
 
 function renderInitiatives(items) {
@@ -60,9 +55,8 @@ function renderInitiatives(items) {
 
 function applyFilters() {
   const query = searchInput.value.trim().toLowerCase();
-  const sourceInitiatives = getInitiativesData();
 
-  const result = sourceInitiatives.filter(item => {
+  const result = initiatives.filter(item => {
     const matchesSearch = item.title.toLowerCase().includes(query);
     const matchesStatus = activeStatuses.size === 0 || activeStatuses.has(item.status);
     const matchesMine   = !onlyMine || item.author === CURRENT_USER;
@@ -99,7 +93,7 @@ mineTag.addEventListener('click', () => {
 searchInput.addEventListener('input', applyFilters);
 searchForm.addEventListener('submit', event => event.preventDefault());
 
-// открытие и закрытие окошка
+// открытие и закрытие окошка фильтров
 function setMenu(open) {
   filtriMenu.hidden = !open;
   filtriBtn.setAttribute('aria-expanded', open);
@@ -115,77 +109,58 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') setMenu(false);
 });
 
-applyFilters();
-
-const personBtn = document.querySelector('.person');
-const nicknameEl = document.querySelector('.person_nickname');
+// ---------- профиль и вход ----------
+const personBtn    = document.querySelector('.person');
+const nicknameEl   = document.querySelector('.person_nickname');
 const profileModal = document.getElementById('profile-modal');
 
-const authView = document.getElementById('auth-view');
+const authView    = document.getElementById('auth-view');
 const profileView = document.getElementById('profile-view');
 
-const authLoginInput = document.getElementById('auth-login');
-const authPassInput = document.getElementById('auth-password');
+const authLoginInput    = document.getElementById('auth-login');
+const authPassInput     = document.getElementById('auth-password');
 const toggleAuthPassBtn = document.getElementById('toggle-auth-pass');
-const authError = document.getElementById('auth-error');
-const loginBtn = document.getElementById('login-btn');
-const registerBtn = document.getElementById('register-btn');
+const authError         = document.getElementById('auth-error');
+const loginBtn          = document.getElementById('login-btn');
+const registerBtn       = document.getElementById('register-btn');
 
-const profileLogin = document.getElementById('profile-login');
-const profilePassword = document.getElementById('profile-password');
-const toggleProfilePassBtn = document.getElementById('toggle-profile-pass');
+const profileLogin     = document.getElementById('profile-login');
+const profilePassword  = document.getElementById('profile-password');
 const profileInitCount = document.getElementById('profile-init-count');
 const profileCommCount = document.getElementById('profile-comm-count');
-const profileRegDate = document.getElementById('profile-reg-date');
-const logoutBtn = document.getElementById('logout-btn');
+const profileRegDate   = document.getElementById('profile-reg-date');
+const logoutBtn        = document.getElementById('logout-btn');
 
-let isProfilePassVisible = false;
-
-function getUsers() {
-  return JSON.parse(localStorage.getItem('users') || '[]');
-}
-
-function saveUsers(users) {
-  localStorage.setItem('users', JSON.stringify(users));
-}
-
-function getCurrentUserObj() {
-  if (!CURRENT_USER) return null;
-  return getUsers().find(u => u.login === CURRENT_USER) || null;
-}
-
-function formatDate(date) {
-  const d = String(date.getDate()).padStart(2, '0');
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const y = date.getFullYear();
+function formatDate(isoDate) {            // 2026-12-19 → 19.12.2026
+  const [y, m, d] = isoDate.split('-');
   return `${d}.${m}.${y}`;
 }
 
-function updateProfileUI() {
-  const user = getCurrentUserObj();
+function showAuthView() {
+  nicknameEl.textContent = 'nickname';
+  authView.hidden = false;
+  profileView.hidden = true;
+}
 
-  if (user) {
-    nicknameEl.textContent = user.login;
+async function updateProfileUI() {
+  if (!CURRENT_USER) {
+    showAuthView();
+    return;
+  }
+
+  try {
+    const me = await api('/me');
+    nicknameEl.textContent = me.login;
     authView.hidden = true;
     profileView.hidden = false;
 
-    profileLogin.textContent = user.login;
-    profilePassword.textContent = isProfilePassVisible
-      ? user.password
-      : '*'.repeat(user.password.length || 8);
-
-    const initCount = getInitiativesData().filter(item => item.author === user.login).length;
-    const commCount = typeof comments !== 'undefined'
-      ? comments.filter(c => c.author === user.login).length
-      : 0;
-
-    profileInitCount.textContent = initCount;
-    profileCommCount.textContent = commCount;
-    profileRegDate.textContent = user.regDate;
-  } else {
-    nicknameEl.textContent = 'nickname';
-    authView.hidden = false;
-    profileView.hidden = true;
+    profileLogin.textContent     = me.login;
+    profilePassword.textContent  = '••••••••';   // пароль на сервере хранится только в виде хеша
+    profileInitCount.textContent = me.initiatives_count;
+    profileCommCount.textContent = me.comments_count;
+    profileRegDate.textContent   = formatDate(me.reg_date);
+  } catch (err) {
+    showAuthView();                              // токен устарел
   }
 }
 
@@ -204,34 +179,26 @@ function showAuthError(text) {
   authError.hidden = false;
 }
 
-// Открытие и закрытие модального окна
 personBtn.addEventListener('click', openProfileModal);
 
-profileModal.addEventListener('click', (e) => {
+profileModal.addEventListener('click', e => {
   if (e.target === profileModal) closeProfileModal();
 });
 
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !profileModal.hidden) closeProfileModal();
 });
 
-// Показать / скрыть пароль при входе
+// показать / скрыть пароль при входе
 toggleAuthPassBtn.addEventListener('click', () => {
   const show = authPassInput.type === 'password';
   authPassInput.type = show ? 'text' : 'password';
   toggleAuthPassBtn.classList.toggle('is-shown', show);
 });
 
-// Показать / скрыть пароль в профиле
-toggleProfilePassBtn.addEventListener('click', () => {
-  isProfilePassVisible = !isProfilePassVisible;
-  toggleProfilePassBtn.classList.toggle('is-shown', isProfilePassVisible);
-  updateProfileUI();
-});
-
-// Регистрация
-registerBtn.addEventListener('click', () => {
-  const login = authLoginInput.value.trim();
+// регистрация и вход отличаются только адресом запроса
+async function authenticate(kind) {
+  const login    = authLoginInput.value.trim();
   const password = authPassInput.value;
 
   if (!login || !password) {
@@ -239,56 +206,33 @@ registerBtn.addEventListener('click', () => {
     return;
   }
 
-  const users = getUsers();
-  if (users.some(u => u.login === login)) {
-    showAuthError('Пользователь с таким логином уже существует');
-    return;
+  try {
+    const data = await api('/' + kind, { method: 'POST', body: { login, password } });
+    setSession(data);
+    authError.hidden = true;
+    authPassInput.value = '';
+    await updateProfileUI();
+    applyFilters();
+  } catch (err) {
+    showAuthError(err.message);
   }
+}
 
-  const newUser = {
-    login,
-    password,
-    regDate: formatDate(new Date())
-  };
+registerBtn.addEventListener('click', () => authenticate('register'));
+loginBtn.addEventListener('click', () => authenticate('login'));
 
-  users.push(newUser);
-  saveUsers(users);
-
-  CURRENT_USER = login;
-  localStorage.setItem('currentUserLogin', login);
-  authError.hidden = true;
-  updateProfileUI();
-  applyFilters();
-});
-
-// Вход
-loginBtn.addEventListener('click', () => {
-  const login = authLoginInput.value.trim();
-  const password = authPassInput.value;
-
-  const user = getUsers().find(u => u.login === login && u.password === password);
-  if (!user) {
-    showAuthError('Неверный логин или пароль');
-    return;
-  }
-
-  CURRENT_USER = user.login;
-  localStorage.setItem('currentUserLogin', user.login);
-  authError.hidden = true;
-  updateProfileUI();
-  applyFilters();
-});
-
-// Выход
-logoutBtn.addEventListener('click', () => {
-  CURRENT_USER = null;
-  localStorage.removeItem('currentUserLogin');
-  isProfilePassVisible = false;
-  toggleProfilePassBtn.classList.remove('is-shown');
+// выход
+logoutBtn.addEventListener('click', async () => {
+  try { await api('/logout', { method: 'POST' }); } catch (_) { /* всё равно выходим */ }
+  clearSession();
   authLoginInput.value = '';
   authPassInput.value = '';
-  updateProfileUI();
+  onlyMine = false;
+  mineTag.classList.remove('is-active');
+  await updateProfileUI();
   applyFilters();
 });
 
+// ---------- запуск ----------
 updateProfileUI();
+loadInitiatives();

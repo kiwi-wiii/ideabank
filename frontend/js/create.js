@@ -1,23 +1,22 @@
-const STORAGE_KEY = 'ideabank_initiatives_v1';
-
-const form = document.getElementById('create_form');
-const authorEl = document.getElementById('create_author');
+const form      = document.getElementById('create_form');
+const authorEl  = document.getElementById('create_author');
 const filterBtn = document.getElementById('create_filter_btn');
-const filterMenu = document.getElementById('create_filter_menu');
+const filterMenu    = document.getElementById('create_filter_menu');
 const filterOptions = document.querySelectorAll('.create_filter_option');
-const statusInput = document.getElementById('create_status');
+const statusInput   = document.getElementById('create_status');
 
 const titleInput = document.getElementById('create_title');
-const descInput = document.getElementById('create_description');
-const editBtn = document.getElementById('create_edit');
-const deleteBtn = document.getElementById('create_delete');
-
-const currentUser = localStorage.getItem('currentUserLogin') || 'nickname';
+const descInput  = document.getElementById('create_description');
+const editBtn    = document.getElementById('create_edit');
+const deleteBtn  = document.getElementById('create_delete');
 
 const STATUS_LABELS = {
   proposal: 'Предложение',
   discussion: 'Обсуждение'
 };
+
+let editingItem = null;
+let isLocked = false;
 
 function setFilterMenu(open) {
   filterMenu.hidden = !open;
@@ -28,61 +27,10 @@ function selectStatus(status) {
   const validStatus = STATUS_LABELS[status] ? status : 'proposal';
   statusInput.value = validStatus;
   filterBtn.textContent = STATUS_LABELS[validStatus];
-  filterOptions.forEach((btn) => {
+  filterOptions.forEach(btn => {
     btn.classList.toggle('is-selected', btn.dataset.status === validStatus);
   });
 }
-
-function loadInitiatives() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
-    } catch (_) {
-      // падаем на сид из app.js
-    }
-  }
-  const seed = typeof initiatives !== 'undefined' ? initiatives : [];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-  return [...seed];
-}
-
-filterBtn.addEventListener('click', () => {
-  setFilterMenu(filterMenu.hidden);
-});
-
-filterOptions.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectStatus(btn.dataset.status);
-    setFilterMenu(false);
-  });
-});
-
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('.create_filter_wrap')) {
-    setFilterMenu(false);
-  }
-});
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    setFilterMenu(false);
-  }
-});
-
-const params = new URLSearchParams(window.location.search);
-const editIdRaw = params.get('id');
-const editId = editIdRaw !== null ? Number(editIdRaw) : null;
-
-const list = loadInitiatives();
-const seedList = typeof initiatives !== 'undefined' ? initiatives : [];
-
-const editingItem = editId !== null && !Number.isNaN(editId)
-  ? (list.find((i) => Number(i.id) === editId) || seedList.find((i) => Number(i.id) === editId) || null)
-  : null;
-
-let isLocked = false;
 
 function setFieldsLocked(locked) {
   isLocked = locked;
@@ -92,65 +40,97 @@ function setFieldsLocked(locked) {
   editBtn.classList.toggle('is-active', locked);
 }
 
-if (editingItem) {
-  authorEl.textContent = editingItem.author || currentUser;
-  titleInput.value = editingItem.title || '';
-  descInput.value = editingItem.description || '';
-  selectStatus(editingItem.status || 'proposal');
-  setFieldsLocked(true);
-} else {
-  authorEl.textContent = currentUser;
-  selectStatus('proposal');
-  setFieldsLocked(false);
-}
+filterBtn.addEventListener('click', () => setFilterMenu(filterMenu.hidden));
+
+filterOptions.forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectStatus(btn.dataset.status);
+    setFilterMenu(false);
+  });
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.create_filter_wrap')) setFilterMenu(false);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') setFilterMenu(false);
+});
 
 editBtn.addEventListener('click', () => {
   setFieldsLocked(!isLocked);
   if (!isLocked) titleInput.focus();
 });
 
-deleteBtn.addEventListener('click', () => {
+deleteBtn.addEventListener('click', async () => {
   if (editingItem) {
-    const updated = loadInitiatives().filter((i) => Number(i.id) !== Number(editingItem.id));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    if (!confirm('Удалить инициативу? Это действие нельзя отменить.')) return;
+    try {
+      await api('/initiatives/' + editingItem.id, { method: 'DELETE' });
+    } catch (err) {
+      alert(err.message);
+      return;
+    }
   }
-  window.location.href = 'index.html';
+  location.href = 'index.html';
 });
 
-form.addEventListener('submit', (e) => {
+form.addEventListener('submit', async e => {
   e.preventDefault();
-  const title = titleInput.value.trim();
+  const title       = titleInput.value.trim();
   const description = descInput.value.trim();
   if (!title || !description) return;
 
-  const currentList = loadInitiatives();
+  const body = { title, description, status: statusInput.value || 'proposal' };
 
-  if (editingItem) {
-    const idx = currentList.findIndex((i) => Number(i.id) === Number(editingItem.id));
-    const updatedItem = {
-      ...(idx !== -1 ? currentList[idx] : editingItem),
-      title,
-      description,
-      status: statusInput.value || 'proposal',
-      author: editingItem.author || currentUser
-    };
-
-    if (idx !== -1) {
-      currentList[idx] = updatedItem;
+  try {
+    if (editingItem) {
+      await api('/initiatives/' + editingItem.id, { method: 'PUT', body });
     } else {
-      currentList.unshift(updatedItem);
+      await api('/initiatives', { method: 'POST', body });
     }
-  } else {
-    const nextId = currentList.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
-    currentList.unshift({
-      id: nextId,
-      title,
-      description,
-      status: statusInput.value || 'proposal',
-      author: currentUser
-    });
+    location.href = 'index.html';
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+async function init() {
+  if (!CURRENT_USER) {
+    alert('Чтобы создавать инициативы, войдите в аккаунт на главной странице.');
+    location.href = 'index.html';
+    return;
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(currentList));
-  window.location.href = 'index.html';
-});
+  const idRaw = new URLSearchParams(location.search).get('id');
+  const editId = idRaw !== null ? Number(idRaw) : null;
+
+  if (editId === null || Number.isNaN(editId)) {
+    // создание новой инициативы
+    authorEl.textContent = CURRENT_USER;
+    selectStatus('proposal');
+    setFieldsLocked(false);
+    return;
+  }
+
+  // редактирование существующей
+  try {
+    editingItem = await api('/initiatives/' + editId);
+  } catch (err) {
+    location.href = 'index.html';
+    return;
+  }
+
+  if (editingItem.author !== CURRENT_USER) {
+    location.href = 'iniciativi.html?id=' + editId;   // чужую менять нельзя, только смотреть
+    return;
+  }
+
+  authorEl.textContent = editingItem.author;
+  titleInput.value = editingItem.title;
+  descInput.value  = editingItem.description;
+  selectStatus(editingItem.status);
+  setFieldsLocked(true);
+}
+
+init();
