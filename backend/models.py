@@ -5,6 +5,21 @@ from werkzeug.security import generate_password_hash
 def random_user_id():
     return random.randint(10000000000, 99999999999)
 
+# --- ДОБАВЛЕНО: таблица статусов ---
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS statuses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+"""
+
+# --- ДОБАВЛЕНО: список статусов ---
+SEED_STATUSES = [
+    ("На рассмотрении",),
+    ("Сделано",),
+    ("Отклонено",),
+]
+
 SEED_USERS = [
     ("Иван Петров", "ivan", "123456"),
     ("Анна Смирнова", "anna", "123456"),
@@ -77,6 +92,14 @@ def init_db():
             conn.executemany(
                 "INSERT INTO users (id, login, password_hash) VALUES (?, ?, ?)",
                 users_to_insert
+            )
+
+        # --- ДОБАВЛЕНО: заполнение таблицы statuses ---
+        count_statuses = conn.execute("SELECT COUNT(*) FROM statuses").fetchone()[0]
+        if count_statuses == 0:
+            conn.executemany(
+                "INSERT INTO statuses (name) VALUES (?)",
+                SEED_STATUSES
             )
 
         count = conn.execute("SELECT COUNT(*) FROM initiatives").fetchone()[0]
