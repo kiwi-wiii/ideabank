@@ -30,9 +30,17 @@ function renderComments() {
     node.querySelector('.comment_author').textContent = c.author;
     node.querySelector('.comment_text').textContent   = c.text;
 
-    // кнопки только у своих комментариев
-    if (CURRENT_USER && c.author === CURRENT_USER) {
-      node.querySelector('.comment_actions').hidden = false;
+    // кнопки у своих комментариев + удаление для модератора
+    const isCommentAuthor = Boolean(CURRENT_USER) && c.author === CURRENT_USER;
+    const isModerator = Boolean(CURRENT_USER) && CURRENT_ROLE === 'moderator';
+
+    if (isCommentAuthor || isModerator) {
+      const actions = node.querySelector('.comment_actions');
+      actions.hidden = false;
+      if (!isCommentAuthor) {
+        const editBtn = actions.querySelector('[data-action="edit"]');
+        if (editBtn) editBtn.hidden = true;
+      }
     }
     cList.append(node);
   }
