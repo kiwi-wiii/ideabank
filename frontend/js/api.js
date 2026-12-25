@@ -236,3 +236,24 @@ logoutBtn.addEventListener('click', async () => {
 // ---------- запуск ----------
 updateProfileUI();
 loadInitiatives();
+const API = 'http://127.0.0';
+
+// кто вошёл (токен, логин и роль лежат в браузере, пароль нигде не хранится)
+let CURRENT_USER = localStorage.getItem('currentUserLogin') || null;
+let CURRENT_ROLE = localStorage.getItem('currentUserRole') || 'employee';
+
+function setSession({ token, login, role }) {
+  CURRENT_USER = login;
+  CURRENT_ROLE = role || 'employee';
+  localStorage.setItem('token', token);
+  localStorage.setItem('currentUserLogin', login);
+  localStorage.setItem('currentUserRole', CURRENT_ROLE);
+}
+
+function clearSession() {
+  CURRENT_USER = null;
+  CURRENT_ROLE = 'employee';
+  localStorage.removeItem('token');
+  localStorage.removeItem('currentUserLogin');
+  localStorage.removeItem('currentUserRole');
+}
