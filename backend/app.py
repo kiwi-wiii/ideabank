@@ -292,3 +292,40 @@ def list_comments(initiative_id: int):
 
 
 @app.post("/api/initiatives/{initiative_id}/comments", status_code=201)
+def create_comment(initiative_id: int, data: CommentIn, user: dict = Depends(current_user)):
+    with db() as conn:
+        exists = conn.execute("SELECT 1 FROM initiatives WHERE id = ?", (initiative_id,)).fetchone()
+        if not exists:
+            raise HTTPException(404, "Инициатива не найдена")
+        cur = conn.execute(
+            "INSERT INTO comments (initiative_id, author, text) VALUES (?, ?, ?)",
+            (initiative_id, user["login"], data.text)
+        )
+        row = conn.execute("SELECT * FROM comments WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.put("/api/comments/{comment_id}")
+def update_comment(comment_id: int, data: CommentIn, user: dict = Depends(current_user)):
+    with db() as conn:
+        row = conn.execute("SELECT author FROM comments WHERE id = ?", (comment_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Комментарий не найден")
+        if row["author"] != user["login"]:
+            raise HTTPException(403, "Можно менять только свои комментарии")
+        conn.execute("UPDATE comments SET text = ? WHERE id = ?", (data.text, comment_id))
+        row = conn.execute("SELECT * FROM comments WHERE id = ?", (comment_id,)).fetchone()
+    return dict(row)
+
+
+@app.delete("/api/comments/{comment_id}", status_code=204)
+def delete_comment(comment_id: int, user: dict = Depends(current_user)):
+    with db() as conn:
+        row = conn.execute("SELECT author FROM comments WHERE id = ?", (comment_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Комментарий не найден")
+        if row["author"] != user["login"] and user["role"] != "moderator":
+            raise HTTPException(403, "Удалять комментарий может только автор или модератор")
+        conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+    return Response(status_code=204)
+
