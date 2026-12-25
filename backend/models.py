@@ -5,7 +5,6 @@ from werkzeug.security import generate_password_hash
 def random_user_id():
     return random.randint(10000000000, 99999999999)
 
-# --- ДОБАВЛЕНО: таблица статусов ---
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS statuses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -13,7 +12,92 @@ CREATE TABLE IF NOT EXISTS statuses (
 );
 """
 
-# --- ДОБАВЛЕНО: список статусов ---
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    old_status_id INTEGER,
+    new_status_id INTEGER NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (initiative_id)
+        REFERENCES initiatives(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (old_status_id)
+        REFERENCES statuses(id),
+
+    FOREIGN KEY (new_status_id)
+        REFERENCES statuses(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_status_history_initiative_id
+ON status_history (initiative_id);
+"""
+
+STATUS_TRIGGERS = """
+CREATE TRIGGER IF NOT EXISTS set_initial_status
+AFTER INSERT ON initiatives
+FOR EACH ROW
+WHEN NEW.status_id IS NULL
+BEGIN
+    UPDATE initiatives
+    SET status_id = (
+        SELECT id
+        FROM statuses
+        WHERE name = 'На рассмотрении'
+    )
+    WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS save_initial_status
+AFTER INSERT ON initiatives
+FOR EACH ROW
+WHEN NEW.status_id IS NOT NULL
+BEGIN
+    INSERT INTO status_history (
+        initiative_id,
+        old_status_id,
+        new_status_id
+    )
+    VALUES (
+        NEW.id,
+        NULL,
+        NEW.status_id
+    );
+END;
+
+CREATE TRIGGER IF NOT EXISTS save_status_change
+AFTER UPDATE OF status_id ON initiatives
+FOR EACH ROW
+WHEN OLD.status_id IS NOT NEW.status_id
+    AND NEW.status_id IS NOT NULL
+BEGIN
+    INSERT INTO status_history (
+        initiative_id,
+        old_status_id,
+        new_status_id
+    )
+    VALUES (
+        NEW.id,
+        OLD.status_id,
+        NEW.status_id
+    );
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_empty_status
+BEFORE UPDATE OF status_id ON initiatives
+FOR EACH ROW
+WHEN NEW.status_id IS NULL
+BEGIN
+    SELECT RAISE(
+        ABORT,
+        'Статус инициативы не может быть пустым'
+    );
+END;
+"""
+
+
 SEED_STATUSES = [
     ("На рассмотрении",),
     ("Сделано",),
@@ -77,6 +161,10 @@ SEED_COMMENTS = [
 
 def init_db():
     with db() as conn:
+
+    
+        conn.execute("PRAGMA foreign_keys = ON")
+
         conn.executescript(SCHEMA)
 
         count_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -94,13 +182,74 @@ def init_db():
                 users_to_insert
             )
 
-        # --- ДОБАВЛЕНО: заполнение таблицы statuses ---
+    
         count_statuses = conn.execute("SELECT COUNT(*) FROM statuses").fetchone()[0]
         if count_statuses == 0:
             conn.executemany(
                 "INSERT INTO statuses (name) VALUES (?)",
                 SEED_STATUSES
             )
+
+        conn.executemany(
+            """
+            INSERT INTO statuses (name)
+            SELECT ?
+            WHERE NOT EXISTS (
+                SELECT 1 FROM statuses WHERE name = ?
+            )
+            """,
+            [(name, name) for (name,) in SEED_STATUSES]
+        )
+
+        columns = conn.execute(
+            "PRAGMA table_info(initiatives)"
+        ).fetchall()
+
+        column_names = [column[1] for column in columns]
+
+        if "status_id" not in column_names:
+            conn.execute(
+                """
+                ALTER TABLE initiatives
+                ADD COLUMN status_id INTEGER
+                REFERENCES statuses(id)
+                """
+            )
+
+        conn.executescript(STATUS_TRIGGERS)
+
+        conn.execute(
+            """
+            UPDATE initiatives
+            SET status_id = (
+                SELECT id
+                FROM statuses
+                WHERE name = 'На рассмотрении'
+            )
+            WHERE status_id IS NULL
+            """
+        )
+
+        conn.execute(
+            """
+            INSERT INTO status_history (
+                initiative_id,
+                old_status_id,
+                new_status_id
+            )
+            SELECT
+                i.id,
+                NULL,
+                i.status_id
+            FROM initiatives AS i
+            WHERE i.status_id IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1
+                FROM status_history AS sh
+                WHERE sh.initiative_id = i.id
+            )
+            """
+        )
 
         count = conn.execute("SELECT COUNT(*) FROM initiatives").fetchone()[0]
         if count == 0:
@@ -110,3 +259,129 @@ def init_db():
             conn.executemany(
                 "INSERT INTO comments (initiative_id, author, text) VALUES (?, ?, ?)",
                 SEED_COMMENTS)
+
+
+def get_statuses():
+    with db() as conn:
+        statuses = conn.execute(
+            """
+            SELECT id, name
+            FROM statuses
+            ORDER BY id
+            """
+        ).fetchall()
+
+        return [
+            {
+                "id": row[0],
+                "name": row[1]
+            }
+            for row in statuses
+        ]
+
+
+def get_initiative_status(initiative_id):
+    with db() as conn:
+        status = conn.execute(
+            """
+            SELECT
+                s.id,
+                s.name
+            FROM initiatives AS i
+            JOIN statuses AS s
+                ON i.status_id = s.id
+            WHERE i.id = ?
+            """,
+            (initiative_id,)
+        ).fetchone()
+
+        if status is None:
+            return None
+
+        return {
+            "id": status[0],
+            "name": status[1]
+        }
+
+def update_initiative_status(initiative_id, status_id):
+    with db() as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+        status = conn.execute(
+            """
+            SELECT id
+            FROM statuses
+            WHERE id = ?
+            """,
+            (status_id,)
+        ).fetchone()
+
+        if status is None:
+            return False
+
+        initiative = conn.execute(
+            """
+            SELECT id, status_id
+            FROM initiatives
+            WHERE id = ?
+            """,
+            (initiative_id,)
+        ).fetchone()
+
+        if initiative is None:
+            return False
+
+        if initiative[1] == status[0]:
+            return True
+
+        cursor = conn.execute(
+            """
+            UPDATE initiatives
+            SET status_id = ?
+            WHERE id = ?
+            """,
+            (status[0], initiative_id)
+        )
+
+        return cursor.rowcount == 1
+
+def get_status_history(initiative_id):
+    with db() as conn:
+        history = conn.execute(
+            """
+            SELECT
+                sh.id,
+                sh.initiative_id,
+                sh.old_status_id,
+                old_status.name AS old_status,
+                sh.new_status_id,
+                new_status.name AS new_status,
+                sh.changed_at
+
+            FROM status_history AS sh
+
+            LEFT JOIN statuses AS old_status
+                ON sh.old_status_id = old_status.id
+
+            JOIN statuses AS new_status
+                ON sh.new_status_id = new_status.id
+
+            WHERE sh.initiative_id = ?
+
+            ORDER BY sh.changed_at DESC, sh.id DESC
+            """,
+            (initiative_id,)
+        ).fetchall()
+
+        return [
+            {
+                "id": row[0],
+                "initiative_id": row[1],
+                "old_status_id": row[2],
+                "old_status": row[3],
+                "new_status_id": row[4],
+                "new_status": row[5],
+                "changed_at": row[6]
+            }
+            for row in history
+        ]
