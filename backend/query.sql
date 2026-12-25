@@ -6,13 +6,18 @@ CREATE TABLE IF NOT EXISTS users (
     CHECK (age BETWEEN 0 AND 150)
 );
 
+CREATE TABLE IF NOT EXISTS statuses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
 CREATE TABLE IF NOT EXISTS initiatives (
     initiative_id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,
     author_name TEXT NOT NULL,
     title TEXT NOT NULL,
     initiative_text TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'New'
+    status_id INTEGER REFERENCES statuses(id)
 );
 
 CREATE TABLE IF NOT EXISTS comments (
@@ -30,6 +35,11 @@ INSERT INTO users (user_id, username, age) VALUES
 ('38475610293', 'Clara Evans', 22),
 ('47561029384', 'David Ross', 41),
 ('56102938475', 'Emma Davis', 27);
+
+INSERT OR IGNORE INTO statuses (name) VALUES
+('На рассмотрении'),
+('Сделано'),
+('Отклонено');
 
 INSERT INTO initiatives (initiative_id, user_id, author_name, title, initiative_text, status) VALUES
 (1, '10293847561', 'Alice Walker', 'Separate Waste Collection', 'Implement multi-stream sorting bins across the city', 'Approved'),
