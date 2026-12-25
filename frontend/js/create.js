@@ -121,7 +121,7 @@ async function init() {
     return;
   }
 
-  if (editingItem.author !== CURRENT_USER) {
+  if (editingItem.author !== CURRENT_USER && CURRENT_ROLE !== 'moderator') {
     location.href = 'iniciativi.html?id=' + editId;   // чужую менять нельзя, только смотреть
     return;
   }
