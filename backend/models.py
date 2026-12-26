@@ -1,4 +1,6 @@
 from database import db
+import hashlib
+import os
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS roles (
@@ -134,6 +136,16 @@ def init_db():
             "INSERT OR IGNORE INTO roles (name) VALUES (?)",
             SEED_ROLES
         )
+        mod_exists = conn.execute("SELECT 1 FROM users WHERE login = 'admin'").fetchone()
+        if not mod_exists:
+            salt = os.urandom(16)
+            digest = hashlib.pbkdf2_hmac("sha256", b"admin123", salt, 200_000)
+            pw_hash = salt.hex() + ":" + digest.hex()
+            mod_role = conn.execute("SELECT id FROM roles WHERE name = 'moderator'").fetchone()["id"]
+            conn.execute(
+                "INSERT INTO users (login, password_hash, role_id) VALUES (?, ?, ?)",
+                ("admin", pw_hash, mod_role)
+            )
 
         conn.executemany(
             "INSERT OR IGNORE INTO statuses (name) VALUES (?)",
