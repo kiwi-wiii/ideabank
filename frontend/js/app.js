@@ -18,8 +18,18 @@ let onlyMine = false;
 let initiatives = [];            // сюда приходят данные с сервера
 
 async function loadInitiatives() {
-  initiatives = await api('/initiatives');
-  applyFilters();
+  if (!CURRENT_USER) {
+    initiatives = [];
+    list.innerHTML = '<p class="empty" style="text-align:center; padding: 40px;">Войдите в аккаунт, чтобы видеть инициативы.</p>';
+    return;
+  }
+
+  try {
+    initiatives = await api('/initiatives');
+    applyFilters();
+  } catch (err) {
+    list.innerHTML = `<p class="empty">Ошибка загрузки: ${err.message}</p>`;
+  }
 }
 
 function renderInitiatives(items) {
@@ -37,7 +47,7 @@ function renderInitiatives(items) {
     const card = tpl.content.cloneNode(true);
 
     const link = card.querySelector('.initiative');
-    const isAuthor = Boolean(CURRENT_USER) && (item.author === CURRENT_USER || CURRENT_ROLE === 'moderator');
+    const isAuthor = Boolean(CURRENT_USER) && item.author === CURRENT_USER;
     link.href = isAuthor
       ? `create_iniciativa.html?id=${item.id}`
       : `iniciativi.html?id=${item.id}`;
@@ -54,6 +64,8 @@ function renderInitiatives(items) {
 }
 
 function applyFilters() {
+  if (!CURRENT_USER) return;
+
   const query = searchInput.value.trim().toLowerCase();
 
   const result = initiatives.filter(item => {
@@ -124,12 +136,15 @@ const authError         = document.getElementById('auth-error');
 const loginBtn          = document.getElementById('login-btn');
 const registerBtn       = document.getElementById('register-btn');
 
-const profileLogin     = document.getElementById('profile-login');
-const profilePassword  = document.getElementById('profile-password');
-const profileInitCount = document.getElementById('profile-init-count');
-const profileCommCount = document.getElementById('profile-comm-count');
-const profileRegDate   = document.getElementById('profile-reg-date');
-const logoutBtn        = document.getElementById('logout-btn');
+const profileLogin         = document.getElementById('profile-login');
+const profilePassword      = document.getElementById('profile-password');
+const toggleProfilePassBtn = document.getElementById('toggle-profile-pass');
+const profileInitCount     = document.getElementById('profile-init-count');
+const profileCommCount     = document.getElementById('profile-comm-count');
+const profileRegDate       = document.getElementById('profile-reg-date');
+const logoutBtn            = document.getElementById('logout-btn');
+
+let isProfilePassShown = false;
 
 function formatDate(isoDate) {            // 2026-12-19 → 19.12.2026
   const [y, m, d] = isoDate.split('-');
@@ -158,7 +173,9 @@ async function updateProfileUI() {
     profileView.hidden = false;
 
     profileLogin.textContent     = me.login;
-    profilePassword.textContent  = '••••••••';   // пароль на сервере хранится только в виде хеша
+    profilePassword.textContent  = '••••••••';
+    isProfilePassShown = false;
+    if (toggleProfilePassBtn) toggleProfilePassBtn.classList.remove('is-shown');
     profileInitCount.textContent = me.initiatives_count;
     profileCommCount.textContent = me.comments_count;
     profileRegDate.textContent   = formatDate(me.reg_date);
@@ -199,6 +216,18 @@ toggleAuthPassBtn.addEventListener('click', () => {
   toggleAuthPassBtn.classList.toggle('is-shown', show);
 });
 
+// показать / скрыть пароль в профиле
+if (toggleProfilePassBtn) {
+  toggleProfilePassBtn.addEventListener('click', () => {
+    const savedPass = sessionStorage.getItem('currentUserPass');
+    isProfilePassShown = !isProfilePassShown;
+    profilePassword.textContent = isProfilePassShown
+      ? (savedPass || 'Перезайдите в аккаунт')
+      : '••••••••';
+    toggleProfilePassBtn.classList.toggle('is-shown', isProfilePassShown);
+  });
+}
+
 // регистрация и вход отличаются только адресом запроса
 async function authenticate(kind) {
   const login    = authLoginInput.value.trim();
@@ -212,10 +241,11 @@ async function authenticate(kind) {
   try {
     const data = await api('/' + kind, { method: 'POST', body: { login, password } });
     setSession(data);
+    sessionStorage.setItem('currentUserPass', password);
     authError.hidden = true;
     authPassInput.value = '';
     await updateProfileUI();
-    applyFilters();
+    await loadInitiatives();
   } catch (err) {
     showAuthError(err.message);
   }
@@ -228,12 +258,13 @@ loginBtn.addEventListener('click', () => authenticate('login'));
 logoutBtn.addEventListener('click', async () => {
   try { await api('/logout', { method: 'POST' }); } catch (_) { /* всё равно выходим */ }
   clearSession();
+  sessionStorage.removeItem('currentUserPass');
   authLoginInput.value = '';
   authPassInput.value = '';
   onlyMine = false;
   mineTag.classList.remove('is-active');
   await updateProfileUI();
-  applyFilters();
+  await loadInitiatives();
 });
 
 // ---------- запуск ----------
