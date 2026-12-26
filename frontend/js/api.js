@@ -1,4 +1,4 @@
-const API = 'http://127.0.0';
+const API = 'http://127.0.0.1:8000/api';
 
 // кто вошёл (токен, логин и роль лежат в браузере, пароль нигде не хранится)
 let CURRENT_USER = localStorage.getItem('currentUserLogin') || null;
